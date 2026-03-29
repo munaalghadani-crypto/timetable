@@ -1,0 +1,318 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { 
+  Calendar, 
+  BookOpen, 
+  Clock, 
+  Layout, 
+  GraduationCap, 
+  Printer, 
+  RefreshCw, 
+  CheckCircle2, 
+  ShieldCheck,
+  Settings,
+  Info // تم إضافة الاستيراد المفقود هنا
+} from 'lucide-react';
+
+const App = () => {
+  const [activeTab, setActiveTab] = useState('5-6');
+  const [schedules, setSchedules] = useState({});
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
+  const periods = ['الحصة الأولى', 'الحصة الثانية', 'الحصة الثالثة', 'الحصة الرابعة'];
+
+  const gradeConfigs = {
+    '5-6': {
+      title: 'الصفوف الخامسة والسادسة',
+      subjects: [
+        { name: 'الرياضيات', count: 5, color: 'bg-purple-100 text-purple-800 border-purple-200' },
+        { name: 'اللغة العربية', count: 4, color: 'bg-blue-100 text-blue-800 border-blue-200' },
+        { name: 'التربية الإسلامية', count: 3, color: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+        { name: 'اللغة الإنجليزية', count: 3, color: 'bg-rose-100 text-rose-800 border-rose-200' },
+        { name: 'العلوم', count: 3, color: 'bg-cyan-100 text-cyan-800 border-cyan-200' },
+        { name: 'الدراسات الاجتماعية', count: 2, color: 'bg-amber-100 text-amber-800 border-amber-200' }
+      ]
+    },
+    '7-8': {
+      title: 'الصفوف السابعة والثامنة',
+      subjects: [
+        { name: 'الرياضيات', count: 4, color: 'bg-purple-100 text-purple-800 border-purple-200' },
+        { name: 'العلوم', count: 4, color: 'bg-cyan-100 text-cyan-800 border-cyan-200' },
+        { name: 'اللغة العربية', count: 4, color: 'bg-blue-100 text-blue-800 border-blue-200' },
+        { name: 'التربية الإسلامية', count: 3, color: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+        { name: 'اللغة الإنجليزية', count: 3, color: 'bg-rose-100 text-rose-800 border-rose-200' },
+        { name: 'الدراسات الاجتماعية', count: 2, color: 'bg-amber-100 text-amber-800 border-amber-200' }
+      ]
+    },
+    '9-10': {
+      title: 'الصفوف التاسعة والعاشرة',
+      subjects: [
+        { name: 'اللغة العربية', count: 4, color: 'bg-blue-100 text-blue-800 border-blue-200' },
+        { name: 'التربية الإسلامية', count: 3, color: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+        { name: 'اللغة الإنجليزية', count: 3, color: 'bg-rose-100 text-rose-800 border-rose-200' },
+        { name: 'الكيمياء', count: 2, color: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+        { name: 'الفيزياء', count: 2, color: 'bg-orange-100 text-orange-800 border-orange-200' },
+        { name: 'الأحياء', count: 2, color: 'bg-lime-100 text-lime-800 border-lime-200' },
+        { name: 'الدراسات الاجتماعية', count: 1, color: 'bg-amber-100 text-amber-800 border-amber-200' },
+        { name: 'نشاط/حر', count: 3, color: 'bg-slate-100 text-slate-500 border-slate-200' }
+      ]
+    }
+  };
+
+  const generateValidSchedule = useCallback((gradeKey) => {
+    const config = gradeConfigs[gradeKey];
+    let subjectPool = [];
+    config.subjects.forEach(sub => {
+      for (let i = 0; i < sub.count; i++) {
+        subjectPool.push({ ...sub });
+      }
+    });
+
+    const attemptGeneration = () => {
+      let tempPool = [...subjectPool];
+      let grid = Array(5).fill(null).map(() => Array(4).fill(null));
+
+      for (let dayIdx = 0; dayIdx < 5; dayIdx++) {
+        let subjectsUsedToday = new Set();
+        for (let periodIdx = 0; periodIdx < 4; periodIdx++) {
+          let candidates = tempPool.filter(s => !subjectsUsedToday.has(s.name));
+          
+          if (candidates.length === 0) return null;
+
+          let chosenIdx = Math.floor(Math.random() * candidates.length);
+          let chosenSubject = candidates[chosenIdx];
+          
+          grid[dayIdx][periodIdx] = chosenSubject;
+          subjectsUsedToday.add(chosenSubject.name);
+          
+          const poolIdx = tempPool.findIndex(s => s.name === chosenSubject.name);
+          tempPool.splice(poolIdx, 1);
+        }
+      }
+      return grid;
+    };
+
+    let result = null;
+    let attempts = 0;
+    while (!result && attempts < 200) {
+      result = attemptGeneration();
+      attempts++;
+    }
+
+    const finalSchedule = {};
+    if (result) {
+      days.forEach((day, idx) => {
+        finalSchedule[day] = result[idx];
+      });
+    }
+    return finalSchedule;
+  }, []);
+
+  useEffect(() => {
+    const initialSchedules = {};
+    Object.keys(gradeConfigs).forEach(key => {
+      initialSchedules[key] = generateValidSchedule(key);
+    });
+    setSchedules(initialSchedules);
+  }, [generateValidSchedule]);
+
+  const handleRegenerate = () => {
+    setIsGenerating(true);
+    setTimeout(() => {
+      setSchedules(prev => ({
+        ...prev,
+        [activeTab]: generateValidSchedule(activeTab)
+      }));
+      setIsGenerating(false);
+    }, 400);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-900 p-4 md:p-8" dir="rtl">
+      <header className="max-w-6xl mx-auto mb-8 no-print">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+          <div className="flex items-center gap-4">
+            <div className="bg-indigo-600 p-3 rounded-2xl shadow-lg shadow-indigo-100">
+              <ShieldCheck className="w-8 h-8 text-white" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-black text-slate-800">موزع الحصص الذكي</h1>
+              <p className="text-slate-500 text-sm font-medium">نظام التوزيع الذي يمنع تكرار المواد يومياً</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <button 
+              onClick={handleRegenerate}
+              disabled={isGenerating}
+              className={`flex items-center gap-2 px-6 py-3 bg-indigo-50 text-indigo-700 rounded-2xl font-bold hover:bg-indigo-100 transition-all border border-indigo-100 ${isGenerating ? 'opacity-50' : ''}`}
+            >
+              <RefreshCw className={`w-5 h-5 ${isGenerating ? 'animate-spin' : ''}`} />
+              توزيع عشوائي جديد
+            </button>
+            <button 
+              onClick={() => window.print()}
+              className="flex items-center gap-2 px-6 py-3 bg-slate-900 text-white rounded-2xl font-bold hover:bg-black transition-all shadow-lg shadow-slate-200"
+            >
+              <Printer className="w-5 h-5" />
+              طباعة
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto space-y-6">
+        <nav className="flex flex-wrap gap-2 no-print">
+          {Object.keys(gradeConfigs).map((key) => (
+            <button
+              key={key}
+              onClick={() => setActiveTab(key)}
+              className={`flex items-center gap-2 px-6 py-3 rounded-2xl font-bold transition-all ${
+                activeTab === key 
+                ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-100 -translate-y-1' 
+                : 'bg-white text-slate-500 border border-slate-200 hover:border-indigo-300'
+              }`}
+            >
+              <GraduationCap className="w-5 h-5" />
+              {gradeConfigs[key].title}
+            </button>
+          ))}
+        </nav>
+
+        <div className="bg-white rounded-[2rem] shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden print:shadow-none print:border-black">
+          <div className="p-8 border-b border-slate-50 flex items-center justify-between bg-gradient-to-l from-indigo-50/50 to-white print:bg-none">
+            <div className="flex items-center gap-4">
+              <div className="w-2 h-10 bg-indigo-600 rounded-full"></div>
+              <div>
+                <h2 className="text-2xl font-black text-slate-800 uppercase tracking-tight">
+                  جدول الحصص الأسبوعي
+                </h2>
+                <p className="text-slate-500 text-sm font-bold">{gradeConfigs[activeTab].title}</p>
+              </div>
+            </div>
+            <div className="flex flex-col items-end gap-1 no-print">
+              <div className="flex items-center gap-2 text-emerald-600 bg-emerald-50 px-4 py-1.5 rounded-full text-xs font-black border border-emerald-100">
+                <CheckCircle2 className="w-4 h-4" />
+                نظام منع التكرار اليومي نشط
+              </div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-center border-collapse">
+              <thead>
+                <tr className="bg-slate-50/50">
+                  <th className="p-6 border-b border-l border-slate-100 text-slate-400 font-bold text-xs uppercase">اليوم / الحصة</th>
+                  {periods.map((p, i) => (
+                    <th key={i} className="p-6 border-b border-slate-100 text-indigo-900 font-black text-sm">
+                      {p}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {days.map((day) => (
+                  <tr key={day} className="group hover:bg-slate-50/30 transition-colors">
+                    <td className="p-6 border-b border-l border-slate-100 font-black text-slate-700 bg-slate-50/20 group-hover:text-indigo-600 transition-colors">
+                      {day}
+                    </td>
+                    {schedules[activeTab]?.[day]?.map((cell, idx) => (
+                      <td key={idx} className="p-4 border-b border-slate-100">
+                        <div className={`p-5 rounded-2xl border-2 min-h-[100px] flex flex-col items-center justify-center transition-all hover:scale-[1.03] hover:shadow-lg ${cell?.color || 'bg-white shadow-inner'}`}>
+                          <span className="font-bold text-sm md:text-base text-center leading-tight">
+                            {cell?.name || '-'}
+                          </span>
+                        </div>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 no-print">
+          <div className="lg:col-span-1 bg-white p-8 rounded-[2rem] border border-slate-100 shadow-sm">
+            <h3 className="text-xl font-black text-slate-800 mb-6 flex items-center gap-2">
+              <BookOpen className="w-6 h-6 text-indigo-500" />
+              توزيع الأنصبة
+            </h3>
+            <div className="space-y-3">
+              {gradeConfigs[activeTab].subjects.map((sub, i) => (
+                <div key={i} className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 border border-transparent hover:border-slate-200 hover:bg-white transition-all group">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-3 h-3 rounded-full ${sub.color.split(' ')[0]}`}></div>
+                    <span className="text-sm font-black text-slate-700 group-hover:text-indigo-600">{sub.name}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="bg-white px-3 py-1 rounded-xl text-xs font-black text-indigo-600 border border-slate-100">
+                      {sub.count} حصص
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:col-span-2 bg-slate-900 p-10 rounded-[2rem] text-white shadow-2xl relative overflow-hidden">
+             <div className="relative z-10">
+                <div className="flex items-center gap-3 mb-8">
+                   <Settings className="w-8 h-8 text-indigo-400" />
+                   <h3 className="text-2xl font-black italic uppercase tracking-wider">الخوارزمية الذكية v2.0</h3>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                   <div className="bg-white/5 p-6 rounded-2xl border border-white/10">
+                      <div className="flex items-center gap-3 mb-3 text-indigo-300">
+                         <ShieldCheck className="w-5 h-5" />
+                         <h4 className="font-bold">منع تكرار المادة</h4>
+                      </div>
+                      <p className="text-sm text-slate-400 leading-relaxed font-medium">
+                         تضمن الخوارزمية عدم ظهور المادة مرتين في اليوم الواحد. يتم فحص كل مادة قبل وضعها في الحصة لضمان عدم وجودها مسبقاً في نفس اليوم.
+                      </p>
+                   </div>
+                   <div className="bg-white/5 p-6 rounded-2xl border border-white/10">
+                      <div className="flex items-center gap-3 mb-3 text-emerald-300">
+                         <CheckCircle2 className="w-5 h-5" />
+                         <h4 className="font-bold">توازن النصاب</h4>
+                      </div>
+                      <p className="text-sm text-slate-400 leading-relaxed font-medium">
+                         تلتزم الخوارزمية باللغة العربية (4 حصص) والرياضيات (5 أو 4 حسب المرحلة) بشكل دقيق بنسبة 100%.
+                      </p>
+                   </div>
+                </div>
+
+                <div className="mt-8 p-6 bg-indigo-600/20 rounded-2xl border border-indigo-500/30 flex items-center gap-4">
+                   <Info className="w-8 h-8 text-indigo-400 shrink-0" />
+                   <p className="text-sm text-indigo-100 font-medium italic">
+                      "تم تصميم هذا النظام خصيصاً للمدارس التي تتبع نظام الـ 4 حصص يومياً، مع ضمان التنوع الدراسي لزيادة استيعاب الطلاب."
+                   </p>
+                </div>
+             </div>
+             <Layout className="absolute -bottom-20 -left-20 w-80 h-80 text-white/5 rotate-12" />
+          </div>
+        </div>
+      </main>
+
+      <footer className="max-w-6xl mx-auto mt-16 py-10 border-t border-slate-200 text-center no-print">
+        <p className="text-slate-400 text-sm font-black tracking-widest uppercase">نظام إدارة الجداول المدرسية المتطور</p>
+      </footer>
+
+      <style dangerouslySetInnerHTML={{ __html: `
+        @media print {
+          body { background: white !important; padding: 0 !important; }
+          .no-print { display: none !important; }
+          .print\\:shadow-none { box-shadow: none !important; }
+          .print\\:border-black { border: 1px solid #000 !important; }
+          table { border: 2px solid #000 !important; width: 100% !important; page-break-inside: avoid; }
+          th, td { border: 1px solid #000 !important; color: black !important; padding: 15px !important; }
+          [class*='bg-'] { background-color: transparent !important; border: 1px solid #ddd !important; }
+          .rounded-[2rem], .rounded-3xl, .rounded-2xl { border-radius: 0 !important; }
+          main { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; }
+        }
+      `}} />
+    </div>
+  );
+};
+
+export default App;
